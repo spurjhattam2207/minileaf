@@ -100,6 +100,10 @@ In the `projects/` folder next to `server.js`, as normal folders and files.
 
 Issues and pull requests are welcome. The whole app is `server.js` and `public/index.html`, so it is easy to read and change.
 
+## License
+
+[MIT](LICENSE): free for anyone to use, modify and share.
+
 ---
 
 *Keywords: local LaTeX editor, offline Overleaf alternative, LaTeX compiler for Mac, macOS LaTeX editor, self-hosted Overleaf, latexmk web UI, Tectonic, MacTeX, BasicTeX, PDF preview.*
