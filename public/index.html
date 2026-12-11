@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Minileaf</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/vendor/lib/codemirror.css">
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #fff; --line: #e2e5ea; --text: #1f2933; --muted: #6b7684;
+  --brand: #0f7a3d; --brand-d: #0b5f2f; --brand-l: #e6f4ec; --danger: #c0392b; --warn: #b7791f;
+  --top: #17251d; --hover: #eef1f4;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; color: var(--text); background: var(--bg); }
+button, input, select { font: inherit; color: inherit; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.hidden { display: none !important; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border: 1px solid var(--line); background: var(--panel); border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: var(--brand-d); }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn:disabled { opacity: .6; cursor: default; }
+.icon-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; background: none; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.icon-btn:hover { background: var(--hover); color: var(--text); }
+
+/* top bar */
+.top { height: 48px; background: var(--top); color: #e8efe9; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.top .logo { font-weight: 700; letter-spacing: .2px; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; }
+.top .logo b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--brand); color: #fff; font-size: 14px; }
+.top .title { font-weight: 600; opacity: .95; }
+.top .sp { flex: 1; }
+.top .btn { background: transparent; border-color: #3b4d42; color: #e8efe9; }
+.top .btn:hover { background: #24372c; }
+.top .btn.primary { background: var(--brand); border-color: #17a14f; }
+.top .btn.primary:hover { background: #12924a; }
+.status { font-size: 12px; opacity: .75; min-width: 70px; text-align: right; }
+.badge { background: var(--danger); color: #fff; border-radius: 9px; font-size: 11px; padding: 0 6px; font-weight: 600; }
+.badge.warn { background: var(--warn); }
+
+/* dashboard */
+#home { max-width: 980px; margin: 0 auto; padding: 36px 24px; }
+#home .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+#home h1 { margin: 0; font-size: 22px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row:last-child { border-bottom: 0; }
+.row:hover { background: #fafbfc; }
+.row .nm { flex: 1; font-weight: 600; }
+.row .dt { color: var(--muted); font-size: 13px; }
+.row .doc { color: var(--brand); }
+.row .icon-btn { opacity: 0; } .row:hover .icon-btn { opacity: 1; }
+.empty { padding: 50px; text-align: center; color: var(--muted); }
+
+/* workspace */
+#ws { height: 100vh; display: flex; flex-direction: column; }
+.panes { flex: 1; display: flex; min-height: 0; }
+.side { width: var(--side, 240px); background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 140px; }
+.sec { display: flex; flex-direction: column; min-height: 0; }
+.sec.files { flex: 1 1 55%; } .sec.outline { flex: 1 1 45%; border-top: 1px solid var(--line); }
+.sec h3 { margin: 0; padding: 8px 8px 6px 14px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+.sec .scroll { overflow: auto; flex: 1; padding: 0 6px 8px; }
+.node { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; cursor: pointer; user-select: none; }
+.node:hover { background: var(--hover); }
+.node.sel { background: var(--brand-l); color: var(--brand-d); font-weight: 600; }
+.node .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node .acts { display: none; } .node:hover .acts { display: flex; }
+.node .icon-btn { width: 22px; height: 22px; }
+.chev { transition: transform .12s; width: 12px !important; height: 12px !important; color: var(--muted); }
+.chev.open { transform: rotate(90deg); }
+.ol { display: block; padding: 3px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ol:hover { background: var(--hover); }
+.ol.cur { background: var(--brand-l); color: var(--brand-d); font-weight: 600; }
+.ol.l0 { font-weight: 700; } .ol.l2 { color: var(--muted); } .ol.l2.cur { color: var(--brand-d); }
+.muted { color: var(--muted); padding: 6px 8px; font-size: 13px; }
+
+.split { width: 5px; cursor: col-resize; background: transparent; flex: none; margin: 0 -2px; z-index: 5; }
+.split:hover, .split.drag { background: #b9d9c6; }
+
+.editor { flex: 1 1 50%; min-width: 220px; display: flex; flex-direction: column; background: #fff; position: relative; }
+.tabbar { height: 34px; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--muted); gap: 8px; background: #fafbfc; }
+.tabbar b { color: var(--text); }
+.CodeMirror { flex: 1; height: auto; font: 13.5px/1.55 "SF Mono", Menlo, Consolas, monospace; }
+.CodeMirror-gutters { background: #fafbfc; border-right: 1px solid var(--line); }
+.CodeMirror-linenumber { color: #a0a8b3; }
+.CodeMirror-activeline-background { background: #f3f8f5; }
+.cm-s-default .cm-tag { color: #0b5f9e; font-weight: 600; } /* \commands */
+.cm-s-default .cm-builtin { color: #8a3ffc; } .cm-s-default .cm-keyword { color: #0b5f9e; font-weight: 600; }
+.cm-s-default .cm-comment { color: #8a94a3; font-style: italic; } .cm-s-default .cm-bracket { color: #b7791f; }
+.cm-s-default .cm-atom { color: #0f7a3d; } .cm-s-default .cm-number { color: #c0392b; }
+.cm-s-default .cm-variable-2 { color: #0f7a3d; }
+.CodeMirror-focused .CodeMirror-selected { background: #cfe8d9; }
+.CodeMirror pre { padding-left: 4px; }
+.note { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; }
+.note img { max-width: 90%; max-height: 80vh; box-shadow: 0 1px 8px #0002; }
+
+.preview { flex: 1 1 50%; min-width: 220px; background: #525659; position: relative; display: flex; flex-direction: column; }
+.preview iframe { flex: 1; border: 0; width: 100%; background: #525659; }
+.preview .ph { flex: 1; display: grid; place-items: center; color: #d5d9de; text-align: center; padding: 20px; }
+.logs { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: #14181c; color: #d5dbe2; display: flex; flex-direction: column; box-shadow: 0 -6px 18px #0005; }
+.logs header { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid #2a3138; font-weight: 600; }
+.logs header .sp { flex: 1; }
+.logs .icon-btn { color: #aab3bd; } .logs .icon-btn:hover { background: #262d34; color: #fff; }
+.logs pre { margin: 0; padding: 10px 14px; overflow: auto; flex: 1; font: 12px/1.5 Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.logs .err { color: #ff7b72; cursor: pointer; } .logs .err:hover { text-decoration: underline; }
+.logs .wrn { color: #e3b341; }
+
+/* modal & toast */
+.modal-bg { position: fixed; inset: 0; background: #0006; display: grid; place-items: center; z-index: 50; }
+.modal { background: #fff; border-radius: 12px; width: 420px; max-width: 92vw; padding: 22px; box-shadow: 0 12px 40px #0004; }
+.modal h2 { margin: 0 0 14px; font-size: 17px; }
+.modal label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 5px; }
+.modal input[type=text], .modal select { width: 100%; padding: 8px 10px; border: 1px solid #cdd3da; border-radius: 7px; background: #fff; }
+.modal input:focus, .modal select:focus { outline: 2px solid #8fd1aa; border-color: var(--brand); }
+.modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222; color: #fff; padding: 9px 16px; border-radius: 8px; z-index: 99; }
+.spin { width: 14px; height: 14px; border: 2px solid #fff6; border-top-color: #fff; border-radius: 50%; animation: sp .7s linear infinite; }
+@keyframes sp { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="/vendor/lib/codemirror.js"></script>
+<script src="/vendor/mode/stex/stex.js"></script>
+<script src="/vendor/addon/edit/matchbrackets.js"></script>
+<script src="/vendor/addon/edit/closebrackets.js"></script>
+<script src="/vendor/addon/selection/active-line.js"></script>
+<script>
+const ICONS = {
+  file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',
+  folder: 'M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z',
+  filePlus: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15h6',
+  folderPlus: 'M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z M12 10v6 M9 13h6',
+  upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12',
+  trash: 'M3 6h18 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  pencil: 'M17 3a2.85 2.85 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5Z',
+  play: 'M6 3l14 9-14 9z', download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',
+  logs: 'M4 17l6-6-6-6 M12 19h8', chev: 'M9 18l6-6-6-6', back: 'M19 12H5 M12 19l-7-7 7-7',
+  x: 'M18 6L6 18 M6 6l12 12', plus: 'M12 5v14 M5 12h14',
+};
+const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24"><path d="${ICONS[n]}"/></svg>`;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const app = $('#app');
+
+async function api(url, opt = {}) {
+  const r = await fetch('/api' + url, opt);
+  const j = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
+  if (!r.ok) throw new Error(j?.error || r.statusText);
+  return j;
+}
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2600); }
+
+// generic modal: fields = [{key,label,value,type:'text'|'select',options}] ; resolves to values or null
+function modal(title, fields, ok = 'OK', danger = false, text = '') {
+  return new Promise(res => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<form class="modal"><h2>${esc(title)}</h2>${text ? `<div>${text}</div>` : ''}${fields.map(f => `<label>${esc(f.label)}</label>${f.type === 'select'
+      ? `<select name="${f.key}">${f.options.map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('')}</select>`
+      : `<input type="text" name="${f.key}" value="${esc(f.value || '')}" autocomplete="off" spellcheck="false">`}`).join('')}
+      <div class="foot"><button type="button" class="btn" data-c>Cancel</button><button class="btn ${danger ? 'danger' : 'primary'}">${ok}</button></div></form>`;
+    document.body.append(bg);
+    const form = $('form', bg), first = form.querySelector('input,select'); first?.focus(); first?.select?.();
+    const done = v => { bg.remove(); res(v); };
+    form.onsubmit = e => { e.preventDefault(); done(Object.fromEntries(new FormData(form))); };
+    $('[data-c]', bg).onclick = () => done(null);
+    bg.onmousedown = e => { if (e.target === bg) done(null); };
+    bg.onkeydown = e => { if (e.key === 'Escape') done(null); };
+  });
+}
+
+/* ---------------- router ---------------- */
+let ws = null; // active workspace state
+function route() {
+  if (ws) { ws.teardown(); ws = null; }
+  const m = location.hash.match(/^#\/p\/([a-z0-9-]+)/);
+  m ? openProject(m[1]) : home();
+}
+addEventListener('hashchange', route);
+
+/* ---------------- dashboard ---------------- */
+async function home() {
+  document.title = 'Minileaf';
+  app.innerHTML = `<div class="top"><div class="logo"><b>M</b>Minileaf</div></div>
+    <div id="home"><div class="head"><h1>Projects</h1><button class="btn primary" id="new">${ic('plus')} New project</button></div>
+    <div class="card" id="list"></div></div>`;
+  $('#new').onclick = async () => {
+    const v = await modal('New project', [
+      { key: 'name', label: 'Project name', value: 'Untitled' },
+      { key: 'template', label: 'Template', type: 'select', options: [['article', 'Article'], ['report', 'Report'], ['beamer', 'Slides (Beamer)'], ['blank', 'Blank']] }], 'Create');
+    if (!v?.name.trim()) return;
+    try { const { id } = await api('/projects', { method: 'POST', body: JSON.stringify(v) }); location.hash = '#/p/' + id; } catch (e) { toast(e.message); }
+  };
+  const list = await api('/projects'), box = $('#list');
+  if (!list.length) { box.innerHTML = '<div class="empty">No projects yet. Create your first one.</div>'; return; }
+  box.innerHTML = list.map(p => `<div class="row" data-id="${p.id}"><span class="doc">${ic('file')}</span><span class="nm">${esc(p.name)}</span>
+    <span class="dt">${new Date(p.modified).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
+    <button class="icon-btn" data-del title="Delete project">${ic('trash')}</button></div>`).join('');
+  box.onclick = async e => {
+    const row = e.target.closest('.row'); if (!row) return;
+    if (e.target.closest('[data-del]')) {
+      const p = list.find(x => x.id === row.dataset.id);
+      if (await modal('Delete project?', [], 'Delete', true, `<b>${esc(p.name)}</b> and all of its files will be permanently deleted.`)) { await api('/projects/' + p.id, { method: 'DELETE' }); home(); }
+    } else location.hash = '#/p/' + row.dataset.id;
+  };
+}
+
+/* ---------------- workspace ---------------- */
+const TEXT_EXT = /\.(tex|bib|sty|cls|bst|txt|md|csv|json|bbx|cbx|def|cfg|ltx|dtx|ins|log)$/i, IMG_EXT = /\.(png|jpe?g|gif|svg)$/i;
+const HEAD_RE = /^\s*\\(part|chapter|section|subsection|subsubsection|paragraph)\*?\s*(?:\[[^\]]*\])?\s*\{(.*)\}/;
+const LEVEL = { part: 0, chapter: 0, section: 1, subsection: 2, subsubsection: 2, paragraph: 2 };
+
+async function openProject(id) {
+  let info;
+  try { info = await api(`/p/${id}/info`); } catch { location.hash = '#/'; return; }
+  document.title = info.name + ' · Minileaf';
+  app.innerHTML = `<div id="ws">
+    <div class="top"><div class="logo" id="back" title="All projects">${ic('back')}<b>M</b></div><div class="title">${esc(info.name)}</div><div class="sp"></div>
+      <span class="status" id="status">Saved</span>
+      <button class="btn" id="logbtn">${ic('logs')} Logs <span class="badge hidden" id="nerr"></span><span class="badge warn hidden" id="nwarn"></span></button>
+      <a class="btn" id="dl" href="/api/p/${id}/pdf?dl" title="Download PDF">${ic('download')}</a>
+      <button class="btn primary" id="compile">${ic('play')} Recompile</button></div>
+    <div class="panes" id="panes">
+      <div class="side"><div class="sec files"><h3>Files <span><button class="icon-btn" id="nf" title="New file">${ic('filePlus')}</button><button class="icon-btn" id="nd" title="New folder">${ic('folderPlus')}</button><button class="icon-btn" id="up" title="Upload files">${ic('upload')}</button></span></h3><div class="scroll" id="tree"></div></div>
+        <div class="sec outline"><h3>File outline</h3><div class="scroll" id="outline"></div></div></div>
+      <div class="split" data-k="side"></div>
+      <div class="editor" id="editor"><div class="tabbar" id="tabbar"></div><div class="note" id="note">Select a file</div></div>
+      <div class="split" data-k="mid"></div>
+      <div class="preview" id="preview"><div class="ph" id="ph">Press <b>&nbsp;Recompile&nbsp;</b> (Ctrl/⌘ + Enter) to build the PDF.</div>
+        <div class="logs hidden" id="logs"><header>Build logs <span class="sp"></span><button class="icon-btn" id="logx">${ic('x')}</button></header><pre id="logtxt"></pre></div></div>
+    </div></div><input type="file" id="fileinput" multiple class="hidden">`;
+
+  const S = ws = { id, docs: new Map(), cur: null, expanded: new Set(), tree: [], saveT: null, teardown() { clearTimeout(S.saveT); removeEventListener('keydown', onKey); } };
+  const status = t => ($('#status').textContent = t);
+  const F = p => `/api/p/${id}/file?path=${encodeURIComponent(p)}`;
+
+  const cm = CodeMirror(el => { el.style.display = 'none'; $('#editor').append(el); }, {
+    mode: 'stex', lineNumbers: true, lineWrapping: true, matchBrackets: true, autoCloseBrackets: true, styleActiveLine: true, indentUnit: 2, tabSize: 2,
+    extraKeys: { 'Cmd-Enter': () => doCompile(), 'Ctrl-Enter': () => doCompile(), Tab: c => c.replaceSelection('  ') },
+  });
+  S.cm = cm;
+
+  /* split drags */
+  const panes = $('#panes');
+  document.querySelectorAll('.split').forEach(sp => sp.onmousedown = e => {
+    e.preventDefault(); sp.classList.add('drag');
+    const side = $('.side'), ed = $('#editor'), pv = $('#preview'), total = ed.offsetWidth + pv.offsetWidth;
+    const sx = e.clientX, sw = side.offsetWidth, ew = ed.offsetWidth;
+    const mv = ev => {
+      const dx = ev.clientX - sx;
+      if (sp.dataset.k === 'side') side.style.width = Math.max(140, Math.min(500, sw + dx)) + 'px';
+      else { const w = Math.max(220, Math.min(total - 220, ew + dx)); ed.style.flex = `0 0 ${w}px`; pv.style.flex = '1 1 0'; }
+      $('#preview iframe') && ($('#preview iframe').style.pointerEvents = 'none');
+    };
+    const up = () => { sp.classList.remove('drag'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); $('#preview iframe') && ($('#preview iframe').style.pointerEvents = ''); cm.refresh(); };
+    addEventListener('mousemove', mv); addEventListener('mouseup', up);
+  });
+
+  /* file tree */
+  async function loadTree() {
+    S.tree = await api(`/p/${id}/tree`);
+    $('#tree').innerHTML = '';
+    const render = (nodes, depth, host) => nodes.forEach(n => {
+      const open = S.expanded.has(n.path), d = document.createElement('div');
+      d.className = 'node' + (n.path === S.cur ? ' sel' : ''); d.style.paddingLeft = 6 + depth * 14 + 'px';
+      d.innerHTML = `${n.type === 'dir' ? ic('chev', 'chev' + (open ? ' open' : '')) : '<span style="width:12px"></span>'}${ic(n.type === 'dir' ? 'folder' : 'file')}<span class="nm">${esc(n.name)}</span>
+        <span class="acts"><button class="icon-btn" data-a="ren" title="Rename">${ic('pencil')}</button><button class="icon-btn" data-a="del" title="Delete">${ic('trash')}</button></span>`;
+      d.onclick = async e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'ren') return rename(n);
+        if (a === 'del') return remove(n);
+        if (n.type === 'dir') { open ? S.expanded.delete(n.path) : S.expanded.add(n.path); loadTree(); } else openFile(n.path);
+      };
+      host.append(d);
+      if (n.type === 'dir' && open) render(n.children, depth + 1, host);
+    });
+    if (!S.tree.length) $('#tree').innerHTML = '<div class="muted">Empty project</div>';
+    render(S.tree, 0, $('#tree'));
+  }
+  const dirOfSel = () => { const p = S.cur || ''; const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i + 1); };
+  async function create(type) {
+    const v = await modal(type === 'dir' ? 'New folder' : 'New file', [{ key: 'p', label: 'Path (folders allowed, e.g. sections/intro.tex)', value: dirOfSel() + (type === 'dir' ? '' : '.tex') }], 'Create');
+    if (!v?.p.trim()) return;
+    try { await api(`/p/${id}/file?type=${type}&path=${encodeURIComponent(v.p.trim())}`, { method: 'POST' }); await loadTree(); if (type === 'file') openFile(v.p.trim()); } catch (e) { toast(e.message); }
+  }
+  async function rename(n) {
+    const v = await modal('Rename', [{ key: 'p', label: 'New path', value: n.path }], 'Rename');
+    if (!v?.p.trim() || v.p === n.path) return;
+    await flush();
+    try {
+      await api(`/p/${id}/rename?path=${encodeURIComponent(n.path)}&to=${encodeURIComponent(v.p.trim())}`, { method: 'POST' });
+      S.docs.clear(); S.cur = null; showNote('Select a file'); await loadTree();
+    } catch (e) { toast(e.message); }
+  }
+  async function remove(n) {
+    if (!await modal('Delete ' + (n.type === 'dir' ? 'folder' : 'file') + '?', [], 'Delete', true, `<b>${esc(n.path)}</b> will be permanently deleted.`)) return;
+    await api(`/p/${id}/file?path=${encodeURIComponent(n.path)}`, { method: 'DELETE' });
+    S.docs.clear(); if (S.cur === n.path || S.cur?.startsWith(n.path + '/')) { S.cur = null; showNote('Select a file'); }
+    loadTree();
+  }
+  $('#nf').onclick = () => create('file'); $('#nd').onclick = () => create('dir');
+  $('#up').onclick = () => $('#fileinput').click();
+  $('#fileinput').onchange = async e => {
+    for (const f of e.target.files) await api(`/p/${id}/file?path=${encodeURIComponent(dirOfSel() + f.name)}`, { method: 'PUT', body: f });
+    e.target.value = ''; loadTree();
+  };
+
+  /* editor */
+  function showNote(html) { cm.getWrapperElement().style.display = 'none'; $('#note').style.display = ''; $('#note').innerHTML = html; $('#tabbar').innerHTML = S.cur ? `<b>${esc(S.cur)}</b>` : ''; renderOutline(); }
+  async function openFile(p, line) {
+    await flush();
+    S.cur = p;
+    if (IMG_EXT.test(p)) showNote(`<img src="${F(p)}&t=${Date.now()}">`);
+    else if (!TEXT_EXT.test(p) && /\.[a-z0-9]+$/i.test(p) && !/\.(tex)$/i.test(p)) showNote(`<div>Binary file<br><a href="${F(p)}" target="_blank">Open raw</a></div>`);
+    else {
+      let doc = S.docs.get(p);
+      if (!doc) {
+        const text = await (await fetch(F(p), { cache: 'no-store' })).text();
+        doc = { cm: CodeMirror.Doc(text, /\.(tex|sty|cls|ltx|bib)$/i.test(p) ? 'stex' : null), dirty: false };
+        doc.cm.on('change', () => { doc.dirty = true; status('Unsaved…'); clearTimeout(S.saveT); S.saveT = setTimeout(flush, 700); renderOutline(); });
+        S.docs.set(p, doc);
+      }
+      $('#note').style.display = 'none'; cm.getWrapperElement().style.display = '';
+      cm.swapDoc(doc.cm); cm.refresh();
+      $('#tabbar').innerHTML = `<b>${esc(p)}</b>`;
+      if (line != null) { cm.setCursor({ line: line - 1, ch: 0 }); cm.scrollIntoView({ line: line - 1, ch: 0 }, 160); }
+      cm.focus(); renderOutline();
+    }
+    loadTree();
+  }
+  async function flush() {
+    clearTimeout(S.saveT);
+    for (const [p, d] of S.docs) if (d.dirty) {
+      d.dirty = false;
+      try { await api(`/p/${id}/file?path=${encodeURIComponent(p)}`, { method: 'PUT', body: d.cm.getValue() }); status('Saved'); }
+      catch (e) { d.dirty = true; status('Save failed'); toast(e.message); }
+    }
+  }
+
+  /* outline */
+  function renderOutline() {
+    const host = $('#outline'), doc = S.cur && S.docs.get(S.cur);
+    if (!doc || cm.getWrapperElement().style.display === 'none') { host.innerHTML = '<div class="muted">No outline</div>'; S.heads = []; return; }
+    S.heads = [];
+    doc.cm.eachLine(l => { const m = HEAD_RE.exec(l.text); if (m) S.heads.push({ line: doc.cm.getLineNumber(l), lvl: LEVEL[m[1]], t: m[2] }); });
+    host.innerHTML = S.heads.length ? S.heads.map((h, i) => `<span class="ol l${h.lvl}" data-i="${i}" style="padding-left:${8 + h.lvl * 14}px">${esc(h.t)}</span>`).join('') : '<div class="muted">No sections in this file</div>';
+    markOutline();
+  }
+  function markOutline() {
+    if (!S.heads?.length) return;
+    const cl = cm.getCursor().line; let k = -1;
+    S.heads.forEach((h, i) => { if (h.line <= cl) k = i; });
+    document.querySelectorAll('#outline .ol').forEach((el, i) => el.classList.toggle('cur', i === k));
+  }
+  $('#outline').onclick = e => { const el = e.target.closest('.ol'); if (!el) return; const h = S.heads[+el.dataset.i]; cm.setCursor({ line: h.line, ch: 0 }); cm.scrollIntoView({ line: h.line, ch: 0 }, 120); cm.focus(); };
+  cm.on('cursorActivity', markOutline);
+
+  /* compile + logs */
+  const logs = $('#logs'), nerr = $('#nerr'), nwarn = $('#nwarn');
+  $('#logbtn').onclick = () => logs.classList.toggle('hidden'); $('#logx').onclick = () => logs.classList.add('hidden');
+  function showLog(text) {
+    let e = 0, w = 0;
+    $('#logtxt').innerHTML = text.split('\n').map(l => {
+      const m = /^\.?\/?([^\s:]+):(\d+): /.exec(l);
+      if (m || /^! /.test(l)) { e++; return `<span class="err"${m ? ` data-f="${esc(m[1])}" data-l="${m[2]}"` : ''}>${esc(l)}</span>`; }
+      if (/Warning/.test(l)) { w++; return `<span class="wrn">${esc(l)}</span>`; }
+      return esc(l);
+    }).join('\n');
+    nerr.textContent = e; nerr.classList.toggle('hidden', !e); nwarn.textContent = w; nwarn.classList.toggle('hidden', !w);
+    return e;
+  }
+  $('#logtxt').onclick = e => { const el = e.target.closest('[data-f]'); if (el) openFile(el.dataset.f, +el.dataset.l); };
+  async function doCompile() {
+    const btn = $('#compile'); if (btn.disabled) return;
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Compiling…';
+    try {
+      await flush();
+      const r = await api(`/p/${id}/compile`, { method: 'POST' });
+      const errs = showLog(r.log);
+      if (r.pdf) {
+        $('#ph')?.remove(); let f = $('#preview iframe');
+        if (!f) { f = document.createElement('iframe'); $('#preview').prepend(f); }
+        f.src = `/api/p/${id}/pdf?t=${Date.now()}`;
+      }
+      if (!r.ok || !r.pdf) logs.classList.remove('hidden');
+      else if (errs) toast('Compiled with errors');
+    } catch (e) { toast(e.message); }
+    btn.disabled = false; btn.innerHTML = `${ic('play')} Recompile`;
+  }
+  $('#compile').onclick = doCompile;
+  const onKey = e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); doCompile(); } else if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); flush(); } };
+  addEventListener('keydown', onKey);
+  $('#back').onclick = async () => { await flush(); location.hash = '#/'; };
+
+  await loadTree();
+  if (info.hasPdf) { $('#ph').remove(); const f = document.createElement('iframe'); f.src = `/api/p/${id}/pdf?t=${Date.now()}`; $('#preview').prepend(f); }
+  if (info.main) openFile(info.main);
+}
+route();
+</script>
+</body>
+</html>
